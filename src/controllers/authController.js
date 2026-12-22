@@ -89,9 +89,21 @@ export async function register (req, res, next) {
   const { name, lastName, email, password, confirmPassword } = req.body
 
   try {
-    const newUserToken = await authService.register({ name, lastName, email, password, confirmPassword })
-    return sendSuccess(res, newUserToken, 201)
-    
+    const { accessToken, refreshToken } = await authService.register({
+      name,
+      lastName,
+      email,
+      password,
+      confirmPassword,
+      userAgent: req.get('User-Agent'),
+      ipAddress: req.ip
+    })
+
+    res.cookie('refreshToken', refreshToken, {
+      ...refreshCookieOptions,
+      maxAge: 7*24*60*60*1000
+    })
+    return sendSuccess(res, { accessToken }, 201)
   } catch (error) {
     return next(error)
   }
