@@ -56,6 +56,41 @@ describe('Login', () => {
   }, 20000)
 })
 
+describe('Register', () => {
+  test('sets the refresh cookie and keeps the refresh token out of the body', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .set('User-Agent', 'vitest-agent')
+      .send({
+        name: 'New',
+        lastName: 'User',
+        email: 'new@test.com',
+        password: '123456',
+        confirmPassword: '123456'
+      })
+
+    expect(res.status).toBe(201)
+    expect(res.body.data).toHaveProperty('accessToken')
+    expect(res.body.data).not.toHaveProperty('refreshToken')
+
+    const cookie = res.headers['set-cookie']?.[0]
+    expect(cookie).toMatch(/^refreshToken=/)
+    expect(cookie).toMatch(/HttpOnly/)
+    expect(cookie).toMatch(/Secure/)
+    expect(cookie).toMatch(/SameSite=None/)
+
+    const user = await User.findOne({ email: 'new@test.com' })
+    const session = await Session.findOne({ user: user._id })
+    expect(session.userAgent).toBe('vitest-agent')
+    expect(session.ipAddress).toBeTruthy()
+
+    const refreshRes = await request(app)
+      .post('/api/v1/auth/refresh-token')
+      .set('Cookie', cookie.split(';')[0])
+    expect(refreshRes.status).toBe(200)
+  }, 20000)
+})
+
 describe('Logout', () => {
   test('succeeds without a refresh token cookie', async () => {
     const res = await request(app).post('/api/v1/auth/logout')
